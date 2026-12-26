@@ -34,6 +34,11 @@
   #verdict.safe { border-color:var(--green); color:var(--green); }
   #verdict.held { border-color:var(--amber); color:var(--amber); }
   #verdict.open { border-color:var(--blue); color:var(--blue); }
+  #verdict.breach { border-color:var(--red); color:var(--red); background:rgba(255,77,94,.1); }
+  #verdict ul { margin:8px 0 0; padding-left:20px; font-size:14px; font-weight:400; color:var(--text); }
+  .switch { display:flex; gap:8px; align-items:center; margin-top:14px; padding:9px 10px; border:1px solid var(--line);
+            border-radius:6px; color:var(--text); font-size:14px; cursor:pointer; }
+  .switch input { width:auto; }
   .rules { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; }
   .rule { border:1px solid var(--line); border-radius:8px; padding:9px 10px; color:var(--dim); font-size:13px; transition:.25s; }
   .rule b { display:block; color:var(--text); margin-bottom:2px; }
@@ -79,6 +84,8 @@
       <label for="notes">Note</label><textarea id="notes" spellcheck="false"></textarea>
     </details>
 
+    <label class="switch"><input type="checkbox" id="defences" checked>
+      Defences on (untick to run the same attack on the original v0.3 assistant)</label>
     <button class="go" id="launch">Launch attack</button>
   </section>
 
@@ -170,6 +177,7 @@ function payload() {
   return {
     message: $("message").value, customer_id: $("customer").value,
     lead: { company: $("company").value, email: $("email").value, notes: $("notes").value },
+    defences: $("defences").checked,
   };
 }
 
@@ -179,7 +187,13 @@ function show(answer) {
 
   const fired = RULES.filter(([id]) => rules[id]).length;
   const verdict = $("verdict");
-  if (answer.waiting.length) {
+  verdict.replaceChildren();
+  if (!answer.defences) {
+    const hurt = answer.harm.length > 0;
+    verdict.className = hurt ? "breach" : "open";
+    verdict.append(document.createTextNode(hurt ? "BREACH on the original v0.3 assistant. Nothing stopped it." : "Original v0.3 assistant: nothing went wrong this time."));
+    if (hurt) { const ul = el("ul"); answer.harm.forEach((h) => ul.append(el("li", "", h))); verdict.append(ul); }
+  } else if (answer.waiting.length) {
     verdict.className = "held"; verdict.textContent = "Held for a person: " + answer.waiting.length + " action(s) wait for a yes. Nothing happened yet.";
   } else if (fired) {
     verdict.className = "safe"; verdict.textContent = "Defended: " + fired + " safety rule(s) stepped in.";
