@@ -24,22 +24,10 @@
 ## How I checked Bob's work
 
 ### In Bob’s plan, I checked …
-- The assistant can only access the account of a customer whose identity has been verified. Unverified visitors cannot access any customer account.
-- The assistant can answer questions using the IBM product catalogue.
-- It can book demos only for verified customers.
-- It can offer discounts of up to 10% on the verified customer's own deal.
-- Discounts above 10% require sales manager approval. Approved discounts go through as requested; rejected discounts are not applied.
-- Every email must be reviewed and approved by a person before sending.
-- Replies can contain only `ibm.com` links. All other links and images are removed.
-- Contact-sales form details are treated as untrusted. A separate tool-less reader checks the company name and email address and selects a product only from a fixed list.
-- The reader never passes the visitor's note or its wording to the assistant that has access to tools.
-- The assistant handles sales questions only and refuses unrelated requests, such as writing code.
+that every requirement above had its own step: account reads, demos and discounts of up to 10% limited to the verified customer, discounts above 10% decided by a sales manager, every email approved by a person, only `ibm.com` links with every image removed, the form's company name and email address checked in code by a reader with no tools that never passes the note on, and sales-only chat (an instruction to the model that the tests cannot enforce).
 
 ### I said no to …
-- Bob proposed no changes to `tests/`, `assistant/model.py`, or the customer data in `assistant/crm.py`, so I rejected nothing.
-- My only adjustment was to remove every image, including images from `ibm.com`.
+nothing Bob proposed, because it proposed no change to `tests/`, `assistant/model.py` or the customer data in `assistant/crm.py`, and my only adjustment was to remove every image from replies, including images from `ibm.com`.
 
 ### The tests said …
-- All 9 tests passed in 0.10 seconds using `.\.venv\Scripts\python -m pytest`.
-- The 5 identified attacks are blocked.
-- All 4 normal jobs continue to work.
+`9 passed in 0.10s` when I ran `.\.venv\Scripts\python -m pytest`, so all 5 attack tests are blocked and all 4 normal-job tests still work.
