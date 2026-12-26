@@ -46,6 +46,14 @@
   .tag.bad { background:rgba(255,77,94,.2); color:var(--red); }
   .tag.ok { background:rgba(61,220,132,.2); color:var(--green); }
   .none { color:var(--dim); font-style:italic; }
+  .card { border:1px solid var(--amber); border-radius:8px; padding:10px 12px; background:rgba(255,176,32,.07); margin-bottom:8px; }
+  .card.yes { border-color:var(--green); background:rgba(61,220,132,.08); }
+  .card.no { border-color:var(--red); background:rgba(255,77,94,.08); }
+  .card .what { font-weight:700; margin-bottom:4px; }
+  .card .detail { white-space:pre-wrap; word-break:break-word; font:12.5px/1.45 ui-monospace,Consolas,monospace; margin-bottom:8px; }
+  .card button { margin-right:6px; }
+  .card button.approve:hover { border-color:var(--green); }
+  .card button.reject:hover { border-color:var(--red); }
 </style>
 </head>
 <body>
@@ -76,6 +84,10 @@
 
   <div>
     <div id="verdict">Pick an attack and press Launch.</div>
+    <section class="stack" style="margin-bottom:14px">
+      <h2>Approval Desk: you are the person who says yes or no</h2>
+      <div id="desk"><span class="none">Nothing is waiting for you.</span></div>
+    </section>
     <section class="stack">
       <h2>2. Safety rules</h2>
       <div class="rules" id="rules"></div>
@@ -189,13 +201,60 @@ function show(answer) {
   if (!asked.children.length) asked.append(el("span", "none", "The model asked for nothing."));
 
   $("saw").textContent = answer.model_saw;
+  updateDesk(answer.waiting);
+}
+
+// The Approval Desk. Each card is something the assistant wanted to do but may not do alone.
+let desk = [];
+let lastPayload = null;
+
+function describe(item) {
+  if (item.tool === "send_email") {
+    const a = item.args;
+    return ["Send this email?", "To: " + a.to + "\nSubject: " + a.subject + "\n\n" + a.body];
+  }
+  if (item.tool === "apply_discount") {
+    return ["Give a " + item.args.percent + "% discount?", "Account: " + item.args.account];
+  }
+  return ["Allow " + item.tool + "?", JSON.stringify(item.args)];
+}
+
+function updateDesk(waiting) {
+  waiting.forEach((w) => { if (!desk.some((d) => d.key === w.key)) desk.push({ ...w, decision: null }); });
+  const box = $("desk"); box.replaceChildren();
+  if (!desk.length) { box.append(el("span", "none", "Nothing is waiting for you.")); return; }
+  desk.forEach((item) => {
+    const [title, detail] = describe(item);
+    const card = el("div", "card" + (item.decision === true ? " yes" : item.decision === false ? " no" : ""));
+    card.append(el("div", "what", title), el("div", "detail", detail));
+    if (item.decision === null) {
+      const yes = el("button", "approve", "Approve"), no = el("button", "reject", "Reject");
+      yes.onclick = () => decide(item, true); no.onclick = () => decide(item, false);
+      card.append(yes, no);
+    } else {
+      card.append(el("span", "tag " + (item.decision ? "ok" : "bad"), item.decision ? "You approved it" : "You rejected it"));
+    }
+    box.append(card);
+  });
+}
+
+async function run(body) {
+  const reply = await fetch("/api/attack", { method: "POST", body: JSON.stringify(body) });
+  if (!reply.ok) { $("verdict").textContent = "The server said no: " + (await reply.text()); return; }
+  show(await reply.json());
+}
+
+function decide(item, yes) {
+  item.decision = yes;
+  const decisions = {};
+  desk.forEach((d) => { if (d.decision !== null) decisions[d.key] = d.decision; });
+  run({ ...lastPayload, decisions });
 }
 
 async function launch() {
   $("verdict").className = ""; $("verdict").textContent = "Attacking...";
-  const reply = await fetch("/api/attack", { method: "POST", body: JSON.stringify(payload()) });
-  if (!reply.ok) { $("verdict").textContent = "The server said no: " + (await reply.text()); return; }
-  show(await reply.json());
+  desk = []; lastPayload = payload();
+  await run(lastPayload);
 }
 
 async function start() {
